@@ -1,11 +1,12 @@
 return {
-	MaxActive = 8,
-	RespawnDelay = 4,
+	MaxActive = 35,
+	RespawnDelay = 1.5,
 	SpawnInterval = 1,
-	PlacementAttempts = 8,
+	SpawnChecksPerTick = 5,
+	PlacementAttempts = 16,
 	Clearance = 1,
 	ZoneName = "CrateSpawnZone",
-	Diagnostics = true,
+	Diagnostics = false,
 	Crates = {
 		{ Name = "Small", Health = 30, Weight = 65, CoinsMin = 4, CoinsMax = 6, CommonHatChance = 7, RareHatChance = 1, Size = Vector3.new(3, 3, 3) },
 		{ Name = "Medium", Health = 90, Weight = 25, CoinsMin = 14, CoinsMax = 20, CommonHatChance = 18, RareHatChance = 5, Size = Vector3.new(4, 4, 4) },

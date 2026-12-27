@@ -31,8 +31,9 @@ end
 function PlayerDataService.load(player)
 	local acquired = false
 	local loadedCoins
+	local loadedBoxes
 	local previousHats
-	local previousEquipped
+	local previousSlots
 	local failureCategory
 	local failureDetail
 	local recoveredStaleLock = false
@@ -46,6 +47,13 @@ function PlayerDataService.load(player)
 				or type(previous.coins) ~= "number" or previous.coins < 0) then
 				failureCategory = "InvalidStoredData"
 				failureDetail = "Unsupported version or invalid coins field"
+				return nil
+			end
+			if previous and previous.boxesOpened ~= nil
+				and (type(previous.boxesOpened) ~= "number" or previous.boxesOpened < 0
+					or previous.boxesOpened % 1 ~= 0) then
+				failureCategory = "InvalidStoredData"
+				failureDetail = "Invalid boxesOpened field"
 				return nil
 			end
 			if previous and previous.hats ~= nil and type(previous.hats) ~= "table" then
@@ -62,11 +70,35 @@ function PlayerDataService.load(player)
 					end
 				end
 			end
-			if previous and previous.equippedHat ~= nil
+			if previous and previous.equippedHats ~= nil then
+				local slots = previous.equippedHats
+				if type(slots) ~= "table" or #slots ~= 3 then
+					failureCategory = "InvalidStoredData"
+					failureDetail = "Invalid equipped hat slots"
+					return nil
+				end
+				local used = {}
+				for index = 1, 3 do
+					local id = slots[index]
+					if type(id) ~= "string" or (id ~= "" and not HatConfig[id]) then
+						failureCategory = "InvalidStoredData"
+						failureDetail = "Invalid equipped hat identifier"
+						return nil
+					end
+					if id ~= "" then used[id] = (used[id] or 0) + 1 end
+				end
+				for id, count in used do
+					if count > ((previous.hats or {})[id] or 0) then
+						failureCategory = "InvalidStoredData"
+						failureDetail = "Equipped hats exceed owned copies"
+						return nil
+					end
+				end
+			elseif previous and previous.equippedHat ~= nil
 				and (not HatConfig[previous.equippedHat] or not previous.hats
 					or (previous.hats[previous.equippedHat] or 0) < 1) then
 				failureCategory = "InvalidStoredData"
-				failureDetail = "Invalid equipped hat"
+				failureDetail = "Invalid legacy equipped hat"
 				return nil
 			end
 			if previous and previous.lock ~= nil
@@ -86,8 +118,10 @@ function PlayerDataService.load(player)
 				recoveredStaleLock = true
 			end
 			loadedCoins = previous and previous.coins or 0
+			loadedBoxes = previous and previous.boxesOpened or 0
 			previousHats = previous and previous.hats and table.clone(previous.hats) or {}
-			previousEquipped = previous and previous.equippedHat or nil
+			previousSlots = previous and previous.equippedHats and table.clone(previous.equippedHats)
+				or { previous and previous.equippedHat or "", "", "" }
 			acquired = true
 			local data = previous and table.clone(previous) or { version = 1, coins = 0 }
 			data.lock = { id = sessionId, expiresAt = os.time() + LOCK_SECONDS }
@@ -102,18 +136,19 @@ function PlayerDataService.load(player)
 		warn(("[PlayerData] Load failed category=%s message=%s"):format(category, detail))
 		if acquired and not player.Parent then
 			-- PlayerRemoving will release this lock after the load completes.
-			sessions[player] = { coins = loadedCoins, hats = previousHats or {}, equippedHat = previousEquipped, revision = 0, saved = 0 }
+			sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots, revision = 0, saved = 0 }
 			PlayerDataService.save(player, true)
 			sessions[player] = nil
 		end
 		return false
 	end
-	sessions[player] = { coins = loadedCoins, hats = previousHats or {}, equippedHat = previousEquipped, revision = 0, saved = 0 }
+	sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots, revision = 0, saved = 0 }
 	if recoveredStaleLock then print("[PlayerData] Stale lock recovered") end
 	print("[PlayerData] Lock acquired")
 	player:SetAttribute("Coins", loadedCoins)
+	player:SetAttribute("BoxesOpened", loadedBoxes)
 	player:SetAttribute("HatInventory", HttpService:JSONEncode(previousHats or {}))
-	player:SetAttribute("EquippedHat", previousEquipped or "")
+	player:SetAttribute("EquippedHats", HttpService:JSONEncode(previousSlots))
 	return true
 end
 
@@ -121,30 +156,42 @@ function PlayerDataService.isReady(player)
 	return sessions[player] ~= nil
 end
 
-function PlayerDataService.getEquippedHat(player)
+function PlayerDataService.getEquippedHats(player)
 	local state = sessions[player]
-	return state and state.equippedHat
+	return state and state.slots
 end
 
-function PlayerDataService.equipHat(player, id)
+function PlayerDataService.equipHat(player, slot, id)
 	local state = sessions[player]
-	if not state or state.closing then return end
-	if id ~= "" and (type(id) ~= "string" or not HatConfig[id] or (state.hats[id] or 0) < 1) then return end
-	state.equippedHat = if id == "" then nil else id
+	if not state or state.closing or type(slot) ~= "number" or slot % 1 ~= 0
+		or slot < 1 or slot > 3 or type(id) ~= "string" then return end
+	if id ~= "" and not HatConfig[id] then return end
+	local used = 0
+	if id ~= "" then
+		for index, equipped in state.slots do
+			if index ~= slot and equipped == id then used += 1 end
+		end
+		if used >= (state.hats[id] or 0) then return end
+	end
+	if state.slots[slot] == id then return end
+	state.slots[slot] = id
 	state.revision += 1
-	player:SetAttribute("EquippedHat", state.equippedHat or "")
+	player:SetAttribute("EquippedHats", HttpService:JSONEncode(state.slots))
 end
 
 function PlayerDataService.award(player, amount, hatId)
 	local state = sessions[player]
 	if not state or state.closing or not player.Parent then return end
 	state.coins += amount
+	state.boxesOpened += 1
 	if hatId and HatConfig[hatId] then
 		state.hats[hatId] = (state.hats[hatId] or 0) + 1
 		player:SetAttribute("HatInventory", HttpService:JSONEncode(state.hats))
 	end
 	state.revision += 1
 	player:SetAttribute("Coins", state.coins)
+	player:SetAttribute("BoxesOpened", state.boxesOpened)
+	return true
 end
 
 function PlayerDataService.save(player, release)
@@ -156,9 +203,10 @@ function PlayerDataService.save(player, release)
 	state.saving = true
 	if release then print("[PlayerData] Final save started") end
 	local snapshot = state.coins
+	local boxesSnapshot = state.boxesOpened
 	local revision = state.revision
 	local hatsSnapshot = table.clone(state.hats)
-	local equippedSnapshot = state.equippedHat
+	local equippedSnapshot = table.clone(state.slots)
 	local owned = false
 	local ok = request(function()
 		return store:UpdateAsync(key(player), function(previous)
@@ -170,8 +218,10 @@ function PlayerDataService.save(player, release)
 			owned = true
 			local nextData = table.clone(previous)
 			nextData.coins = snapshot
+			nextData.boxesOpened = boxesSnapshot
 			nextData.hats = hatsSnapshot
-			nextData.equippedHat = equippedSnapshot
+			nextData.equippedHats = equippedSnapshot
+			nextData.equippedHat = nil
 			if release then
 				nextData.lock = nil
 			else

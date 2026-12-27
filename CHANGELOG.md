@@ -6,6 +6,36 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.2.0-alpha.1] - 2026-12-27
+
+### Added
+
+- Three simultaneous hat equipment slots, including duplicate hats up to the owned quantity and cumulative damage bonuses.
+- Placeholder 3D hat equipment that follows the character and restores after respawn.
+- Responsive inventory, improved HUD, and queued hat-drop notifications.
+- Expanded crate spawning with a maximum of 35 active crates.
+- Persistent lifetime BoxesOpened statistic and native Roblox leaderstats for Damage, Lvl Bonus (zero), Coins, and Boxes.
+- Twenty configured unboxing ranks, a character rank display, and an in-world progression board.
+
+### Changed
+
+- Improved crate placement checks and spawn throughput for the expanded starting area.
+- Replaced permanent crate HP labels with contextual hover and target health bars.
+- Improved hat attachment alignment, equipment persistence, combat targeting, and visual feedback.
+
+### Fixed
+
+- Vertical stacking of equipped hat visuals and potential duplicate visuals when changing equipment or respawning.
+- Overlapping permanent crate HP labels.
+
+### Known limitations
+
+- Hat models and interface art are placeholders.
+- Placeholder hats share head-relative attachment positions; bespoke per-slot visual layout remains future work.
+- `CrateSpawnZone` and `BoxesOpenedBoard` are authored and saved in Roblox Studio; they are documented but not included in the Rojo build.
+- No weapon shop, additional worlds, gems, perks, pets, or trading.
+- Navigation uses direct Humanoid movement and does not route around complex obstacles.
+
 ## [0.1.0-alpha.1] - 2026-12-27
 
 ### Added
@@ -33,5 +63,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - No gems, perks, pets, or trading.
 - Navigation uses direct Humanoid movement and does not route around complex obstacles.
 
-[Unreleased]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.1.0-alpha.1...HEAD
+[Unreleased]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.2.0-alpha.1...HEAD
+[0.2.0-alpha.1]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.1.0-alpha.1...v0.2.0-alpha.1
 [0.1.0-alpha.1]: https://github.com/ZemNyux/UnboxingSimulator/releases/tag/v0.1.0-alpha.1
