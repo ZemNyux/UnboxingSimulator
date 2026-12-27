@@ -1,0 +1,17 @@
+# Generated Roblox place and model files at the project root
+/*.rbxl
+/*.rbxlx
+/*.rbxm
+/*.rbxmx
+/*.rbxl.lock
+/*.rbxlx.lock
+
+# Rojo output
+/sourcemap.json
+
+# Local editor, environment, and diagnostic files
+.DS_Store
+.env
+.env.*
+*.log
+*.tmp
