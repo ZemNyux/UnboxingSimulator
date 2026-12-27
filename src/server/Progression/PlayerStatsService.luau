@@ -4,7 +4,8 @@ local RankDisplay = require(script.Parent.RankDisplayService)
 local PlayerStatsService = {}
 
 local function currentDamage(player)
-	local baseDamage = player:GetAttribute("BaseDamage") or 10
+	local baseDamage = player:GetAttribute("BaseDamage")
+	assert(type(baseDamage) == "number", "Weapon damage must be initialized before leaderstats")
 	local ok, slots = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("EquippedHats") or "")
 	return HatService.damage(baseDamage, if ok and type(slots) == "table" then slots else nil)
 end

@@ -3,6 +3,7 @@ local HttpService = game:GetService("HttpService")
 local RunService = game:GetService("RunService")
 
 local HatConfig = require(game:GetService("ReplicatedStorage").Shared.HatConfig)
+local WeaponConfig = require(game:GetService("ReplicatedStorage").Shared.WeaponConfig)
 local PlayerDataService = {}
 local STORE_NAME = RunService:IsStudio() and "UnboxingPlayerData_v1_Studio" or "UnboxingPlayerData_v1"
 local store = DataStoreService:GetDataStore(STORE_NAME)
@@ -34,6 +35,8 @@ function PlayerDataService.load(player)
 	local loadedBoxes
 	local previousHats
 	local previousSlots
+	local loadedWeapons
+	local loadedWeaponId
 	local failureCategory
 	local failureDetail
 	local recoveredStaleLock = false
@@ -54,6 +57,28 @@ function PlayerDataService.load(player)
 					or previous.boxesOpened % 1 ~= 0) then
 				failureCategory = "InvalidStoredData"
 				failureDetail = "Invalid boxesOpened field"
+				return nil
+			end
+			if previous and previous.ownedWeapons ~= nil then
+				if type(previous.ownedWeapons) ~= "table" then
+					failureCategory = "InvalidStoredData"
+					failureDetail = "Invalid ownedWeapons field"
+					return nil
+				end
+				for id, owned in previous.ownedWeapons do
+					if not WeaponConfig.ById[id] or owned ~= true then
+						failureCategory = "InvalidStoredData"
+						failureDetail = "Invalid weapon ownership entry"
+						return nil
+					end
+				end
+			end
+			if previous and previous.equippedWeaponId ~= nil
+				and (not WeaponConfig.ById[previous.equippedWeaponId]
+					or (previous.equippedWeaponId ~= "starter_hammer"
+						and not (previous.ownedWeapons and previous.ownedWeapons[previous.equippedWeaponId]))) then
+				failureCategory = "InvalidStoredData"
+				failureDetail = "Invalid equipped weapon"
 				return nil
 			end
 			if previous and previous.hats ~= nil and type(previous.hats) ~= "table" then
@@ -122,6 +147,9 @@ function PlayerDataService.load(player)
 			previousHats = previous and previous.hats and table.clone(previous.hats) or {}
 			previousSlots = previous and previous.equippedHats and table.clone(previous.equippedHats)
 				or { previous and previous.equippedHat or "", "", "" }
+			loadedWeapons = previous and previous.ownedWeapons and table.clone(previous.ownedWeapons) or {}
+			loadedWeapons.starter_hammer = true
+			loadedWeaponId = previous and previous.equippedWeaponId or "starter_hammer"
 			acquired = true
 			local data = previous and table.clone(previous) or { version = 1, coins = 0 }
 			data.lock = { id = sessionId, expiresAt = os.time() + LOCK_SECONDS }
@@ -136,29 +164,79 @@ function PlayerDataService.load(player)
 		warn(("[PlayerData] Load failed category=%s message=%s"):format(category, detail))
 		if acquired and not player.Parent then
 			-- PlayerRemoving will release this lock after the load completes.
-			sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots, revision = 0, saved = 0 }
+			sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots,
+				ownedWeapons = loadedWeapons, weaponId = loadedWeaponId, revision = 0, saved = 0, weaponRevision = 0 }
 			PlayerDataService.save(player, true)
 			sessions[player] = nil
 		end
 		return false
 	end
-	sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots, revision = 0, saved = 0 }
+	sessions[player] = { coins = loadedCoins, boxesOpened = loadedBoxes, hats = previousHats or {}, slots = previousSlots,
+		ownedWeapons = loadedWeapons, weaponId = loadedWeaponId, revision = 0, saved = 0, weaponRevision = 0 }
 	if recoveredStaleLock then print("[PlayerData] Stale lock recovered") end
 	print("[PlayerData] Lock acquired")
 	player:SetAttribute("Coins", loadedCoins)
 	player:SetAttribute("BoxesOpened", loadedBoxes)
 	player:SetAttribute("HatInventory", HttpService:JSONEncode(previousHats or {}))
 	player:SetAttribute("EquippedHats", HttpService:JSONEncode(previousSlots))
+	player:SetAttribute("OwnedWeapons", HttpService:JSONEncode(loadedWeapons))
+	player:SetAttribute("EquippedWeaponId", loadedWeaponId)
+	player:SetAttribute("WeaponSaveState", "Saved")
 	return true
 end
 
 function PlayerDataService.isReady(player)
-	return sessions[player] ~= nil
+	local state = sessions[player]
+	return state ~= nil and not state.closing
 end
 
 function PlayerDataService.getEquippedHats(player)
 	local state = sessions[player]
 	return state and state.slots
+end
+
+function PlayerDataService.getEquippedWeaponId(player)
+	local state = sessions[player]
+	return state and state.weaponId
+end
+
+function PlayerDataService.isSavedAtLeast(player, revision)
+	local state = sessions[player]
+	return state ~= nil and state.saved >= revision
+end
+
+function PlayerDataService.purchaseWeapon(player, id)
+	local state = sessions[player]
+	local definition = WeaponConfig.ById[id]
+	if not state or state.closing then return "NotReady" end
+	if not definition or id == "starter_hammer" then return "InvalidWeapon" end
+	if state.ownedWeapons[id] then return "AlreadyOwned" end
+	if state.coins < definition.Price then return "InsufficientCoins" end
+	-- No yield between checking coins and applying both sides of the purchase.
+	state.coins -= definition.Price
+	state.ownedWeapons[id] = true
+	state.weaponId = id
+	state.revision += 1
+	state.weaponRevision = state.revision
+	player:SetAttribute("Coins", state.coins)
+	player:SetAttribute("OwnedWeapons", HttpService:JSONEncode(state.ownedWeapons))
+	player:SetAttribute("EquippedWeaponId", id)
+	player:SetAttribute("WeaponSaveState", "Pending")
+	return "Accepted", state.revision
+end
+
+function PlayerDataService.equipWeapon(player, id)
+	local state = sessions[player]
+	if not state or state.closing then return "NotReady" end
+	if not WeaponConfig.ById[id] then return "InvalidWeapon" end
+	if not state.ownedWeapons[id] then return "NotOwned" end
+	if state.weaponId == id then return "AlreadyEquipped" end
+	state.weaponId = id
+	state.revision += 1
+	state.weaponRevision = state.revision
+	player:SetAttribute("EquippedWeaponId", id)
+	player:SetAttribute("WeaponSaveState", "Pending")
+	return "Equipped"
 end
 
 function PlayerDataService.equipHat(player, slot, id)
@@ -207,6 +285,8 @@ function PlayerDataService.save(player, release)
 	local revision = state.revision
 	local hatsSnapshot = table.clone(state.hats)
 	local equippedSnapshot = table.clone(state.slots)
+	local ownedWeaponsSnapshot = table.clone(state.ownedWeapons)
+	local weaponIdSnapshot = state.weaponId
 	local owned = false
 	local ok = request(function()
 		return store:UpdateAsync(key(player), function(previous)
@@ -222,6 +302,8 @@ function PlayerDataService.save(player, release)
 			nextData.hats = hatsSnapshot
 			nextData.equippedHats = equippedSnapshot
 			nextData.equippedHat = nil
+			nextData.ownedWeapons = ownedWeaponsSnapshot
+			nextData.equippedWeaponId = weaponIdSnapshot
 			if release then
 				nextData.lock = nil
 			else
@@ -230,7 +312,12 @@ function PlayerDataService.save(player, release)
 			return nextData
 		end)
 	end)
-	if ok and owned then state.saved = revision end
+	if ok and owned then
+		state.saved = revision
+		if state.saved >= state.weaponRevision and player.Parent then
+			player:SetAttribute("WeaponSaveState", "Saved")
+		end
+	end
 	state.saving = false
 	local savedLatest = ok and owned and state.saved == state.revision
 	if release then

@@ -59,7 +59,8 @@ function HudUI.start(player, gui, toggleInventory)
 	end
 	local function updateDamage()
 		local ok, slots = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("EquippedHats") or "")
-		local total = player:GetAttribute("BaseDamage") or 10
+		local total = player:GetAttribute("BaseDamage")
+		if type(total) ~= "number" then damage.Text = "Damage  …" return end
 		if ok and type(slots) == "table" then
 			for _, id in slots do
 				if HatConfig[id] then total += HatConfig[id].DamageBonus end

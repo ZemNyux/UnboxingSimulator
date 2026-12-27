@@ -3,7 +3,7 @@ local HatService = require(script.Parent.Parent.Hats.HatService)
 local CrateGeometry = require(game:GetService("ReplicatedStorage").Shared.CrateGeometry)
 local Service = {}
 local active = {}
-local lastAttack = {}
+local nextAttackAt = {}
 local random = Random.new()
 local lastDiagnostic = {}
 local function reject(player, reason, detail)
@@ -25,7 +25,7 @@ function Service.register(crate, definition)
 end
 
 function Service.removePlayer(player)
-	lastAttack[player] = nil
+	nextAttackAt[player] = nil
 	for key in lastDiagnostic do
 		if string.find(key, "^" .. tostring(player.UserId) .. ":") then lastDiagnostic[key] = nil end
 	end
@@ -40,7 +40,7 @@ function Service.attack(player, target, weapon, stats, award, getEquippedHat)
 	if not state or not target:IsDescendantOf(workspace) or not humanoid or humanoid.Health <= 0 or not root then reject(player, "target or player unavailable") return end
 	if not weapon or weapon.Parent ~= character then reject(player, "weapon not equipped") return end
 	local now = os.clock()
-	if now - (lastAttack[player] or -math.huge) < stats.AttackInterval then return end
+	if now < (nextAttackAt[player] or -math.huge) then return end
 	local distance = CrateGeometry.surfaceDistance(target, root.Position)
 	if distance > stats.Reach then
 		reject(player, "outside melee reach", (" distance=%.2f reach=%.2f"):format(distance, stats.Reach))
@@ -50,7 +50,8 @@ function Service.attack(player, target, weapon, stats, award, getEquippedHat)
 	parameters.FilterDescendantsInstances = { character }
 	local hit = workspace:Raycast(root.Position, target.Position - root.Position, parameters)
 	if not hit or hit.Instance ~= target then reject(player, "line of sight blocked") return end
-	lastAttack[player] = now
+	-- Keep the previous weapon's deadline even when the player switches Tools.
+	nextAttackAt[player] = now + stats.AttackInterval
 	state.health = math.max(0, state.health - HatService.damage(stats.Damage, getEquippedHat(player)))
 	target:SetAttribute("Health", state.health)
 	if state.health == 0 then
