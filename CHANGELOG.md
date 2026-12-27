@@ -6,6 +6,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.3.0-alpha.1] - 2026-12-27
+
+### Added
+
+- Shared weapon catalog with Starter Hammer, Wooden Sword, Iron Sword, Steel Sword, and Golden Sword. Each has configured base damage and attack interval.
+- Server-authoritative purchases and equipment, with persistent ownership and selected weapon. The selected weapon restores after respawn.
+- A source-generated showroom with five interactive displays, camera browsing, and ownership colors specific to each player.
+- Affordability, purchase acceptance, and save-status feedback.
+- GitHub Actions validation for the project JSON, repository integrity, whitespace, and Rojo build.
+
+### Changed
+
+- Combat, HUD, and leaderstats use the selected weapon's base damage plus bonuses from all equipped hat slots.
+- Improved placeholder weapon silhouettes, local showroom lighting, camera framing, and browsing controls.
+- Separated showroom scenery, display models, and camera anchors so a Studio-authored model can replace the generated visuals.
+
+### Fixed
+
+- Switching weapons preserves the previous attack's server cooldown deadline.
+- Removed overlapping permanent display labels and oversized browsing controls.
+- The shop hides the Roblox hotbar while browsing and restores its previous state on exit or character reset.
+- Camera framing accounts for the full exhibit and viewport size. Shop exit cancels the camera transition and restores gameplay controls.
+
+### Known limitations
+
+- Weapon models and showroom art are placeholders, and the economy balance is provisional.
+- Direct navigation does not route around complex obstacles. Full multiplayer and load testing are pending.
+- Immediate DataStore saves can fail during service outages. A purchase marked save pending is active in its current session, with later save attempts.
+- New worlds, gems, pets, perks, and trading are outside this release.
+- `CrateSpawnZone` and `BoxesOpenedBoard` still require the documented Roblox Studio setup.
+
 ## [0.2.0-alpha.1] - 2026-12-27
 
 ### Added
@@ -63,6 +94,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - No gems, perks, pets, or trading.
 - Navigation uses direct Humanoid movement and does not route around complex obstacles.
 
-[Unreleased]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.2.0-alpha.1...HEAD
+[Unreleased]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.3.0-alpha.1...HEAD
+[0.3.0-alpha.1]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.2.0-alpha.1...v0.3.0-alpha.1
 [0.2.0-alpha.1]: https://github.com/ZemNyux/UnboxingSimulator/compare/v0.1.0-alpha.1...v0.2.0-alpha.1
 [0.1.0-alpha.1]: https://github.com/ZemNyux/UnboxingSimulator/releases/tag/v0.1.0-alpha.1

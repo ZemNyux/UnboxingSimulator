@@ -10,14 +10,16 @@ Unboxing Simulator is a Roblox game built with Luau and Rojo. Players target cra
 - Simple 3D Common Cap and Rare Crown visuals attached to the character, including after respawn.
 - Responsive hat inventory, HUD, reward notifications, and contextual crate health bars.
 - Native Roblox leaderboard for Damage, Lvl Bonus (currently zero), Coins, and Boxes. Twenty box-count ranks appear above characters and on an in-world board.
+- Five weapons with configurable damage and attack intervals. The server validates purchases and equipment, saves ownership and the selected weapon, and restores the selected weapon on respawn.
+- A generated 3D showroom with camera browsing, player-specific ownership colors, and purchase and save feedback.
 
-The UI and hat models are placeholders. There are no weapon shops, additional worlds, gems, perks, pets, or trading yet. Navigation uses direct Humanoid movement and does not route around complex obstacles.
+Weapon models and showroom art are placeholders, and economy balance is provisional. Direct Humanoid navigation does not route around complex obstacles. Additional worlds, gems, perks, pets, and trading are outside this release.
 
 ## Technology and architecture
 
 Roblox Studio runs the game. Rojo maps `src/server` to `ServerScriptService.Server`, `src/client` to `StarterPlayer.StarterPlayerScripts.Client`, and `src/shared` to `ReplicatedStorage.Shared`. The server owns spawning, combat outcomes, rewards, equipment validation, ranks, and saved data. The client handles targeting, navigation, and presentation. Shared modules define crate geometry, hat metadata, and rank thresholds. See [architecture](docs/ARCHITECTURE.md), [game design](docs/GAME_DESIGN.md), and [development instructions](AGENTS.md).
 
-Player data remains in the version 1 store. Older records without three-slot equipment or BoxesOpened are migrated on load without discarding coins or hats. Studio uses a separate DataStore name from live servers.
+Player data remains in the version 1 store. Existing records keep coins, hats, equipment slots, and BoxesOpened. Profiles without weapon fields start with Starter Hammer ownership and selection. Studio uses a separate DataStore name from live servers.
 
 ## Local setup
 
@@ -33,4 +35,6 @@ Run `rojo build default.project.json --output UnboxingSimulator.rbxlx` to valida
 
 `main` holds tested development versions. Use `feature/*` for gameplay work, `fix/*` for corrections, and `docs/*` for documentation. Make Conventional Commits on a branch and merge verified changes through a pull request. Record user-visible changes in [CHANGELOG.md](CHANGELOG.md).
 
-The latest tested release is `v0.2.0-alpha.1`. Its scope and limitations are listed in the changelog.
+Release features and known limitations are recorded in the [changelog](CHANGELOG.md). GitHub Actions validates the project JSON, checks the Git diff and repository integrity, and builds the Rojo project on pull requests to `main` and pushes to `main`. Playability and Studio scene setup still require a Studio test.
+
+The showroom and entrance are generated at runtime from repository source. See the [weapon shop and migration guide](docs/MILESTONE6_1.md) and the [current showroom setup and Studio checklist](docs/MILESTONE6_3.md).
