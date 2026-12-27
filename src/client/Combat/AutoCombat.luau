@@ -7,7 +7,7 @@ local AutoCombat = {}
 local MELEE_DISTANCE = 2.5
 local ROOT_CLEARANCE = 1.1
 
-function AutoCombat.start(player, crates, attack, onTargetChanged)
+function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChanged)
 	local mouse = player:GetMouse()
 	local hover = Instance.new("Highlight")
 	hover.Name = "CrateHover"
@@ -18,6 +18,7 @@ function AutoCombat.start(player, crates, attack, onTargetChanged)
 	hover.Parent = player:WaitForChild("PlayerGui")
 
 	local target
+	local lastHover
 	local tool
 	local humanoid
 	local root
@@ -133,6 +134,10 @@ function AutoCombat.start(player, crates, attack, onTargetChanged)
 		local hovered = mouse.Target
 		hover.Adornee = hovered and hovered.Parent == crates and hovered:GetAttribute("Health") and hovered or nil
 		hover.Enabled = hover.Adornee ~= nil
+		if hover.Adornee ~= lastHover then
+			lastHover = hover.Adornee
+			onHoverChanged(lastHover)
+		end
 		if not target then return end
 		if not target.Parent or target.Parent ~= crates or (target:GetAttribute("Health") or 0) <= 0
 			or not tool or tool.Parent ~= player.Character or not humanoid or humanoid.Health <= 0 or not root then

@@ -9,9 +9,13 @@ function HatService.roll(crateDefinition)
 	return nil
 end
 
-function HatService.damage(baseDamage, equippedHat)
-	local definition = equippedHat and HatConfig[equippedHat]
-	return baseDamage + (definition and definition.DamageBonus or 0)
+function HatService.damage(baseDamage, equippedHats)
+	local total = baseDamage
+	for _, id in equippedHats or {} do
+		local definition = HatConfig[id]
+		if definition then total += definition.DamageBonus end
+	end
+	return total
 end
 
 return HatService

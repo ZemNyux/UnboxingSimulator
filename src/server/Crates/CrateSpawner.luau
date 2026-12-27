@@ -12,8 +12,11 @@ function Spawner.start(folder, register)
 		for index = 1, Config.MaxActive do
 			slots[index] = { readyAt = 0 }
 		end
+		local nextSlotIndex = 1
 		while folder.Parent do
-			for _, slot in slots do
+			for _ = 1, Config.SpawnChecksPerTick do
+				local slot = slots[nextSlotIndex]
+				nextSlotIndex = nextSlotIndex % #slots + 1
 				if slot.crate and not slot.crate.Parent then
 					slot.crate = nil
 					slot.readyAt = os.clock() + Config.RespawnDelay
