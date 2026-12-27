@@ -45,4 +45,18 @@ The server determines rewards, ownership, damage, unlocks, and trade outcomes. C
 
 ## Implementation boundaries
 
-No framework, dependency, data schema, networking layout, or full Roblox hierarchy is selected yet. Choose the smallest design needed for the first approved gameplay slice.
+The original architecture did not select a framework or full hierarchy. The implemented Rojo mappings, version 1 player record, and Remotes now follow the approved milestone designs below. Keep future additions as small as their responsibilities allow.
+
+## Milestone 6.1: weapons and showroom
+
+`ReplicatedStorage.Shared.WeaponConfig` provides public display metadata and the same five weapon definitions to both sides. The server selects the authoritative definition from the loaded player's weapon ID; client Tool attributes and UI requests do not set damage or price. `ShopZoneGeometry` provides one geometric test for the client entry view and the server transaction check.
+
+`PlayerDataService` owns coins, hat state, BoxesOpened, owned weapon IDs, and the selected weapon ID in the existing version 1 record. `WeaponService` checks shop access and character state, applies purchase and equipment requests through that data service, and issues one Tool through `WeaponFactory`. `CrateService` checks the issued Tool and retains its per-player cooldown deadline when weapons change. `ShopWorld` builds original native-Part scenery at runtime and refuses to place it over existing Studio objects.
+
+On the client, `ShopZoneController` handles automatic entry, camera, movement, and combat cancellation. `WeaponShopUI` shows only the selected 3D exhibit's data and action state. The server confirms purchase acceptance separately from a successful DataStore save. If saving fails, the purchase remains active in the session and the existing periodic/final save path can retry it; it is not reported as durably saved.
+
+`ShopDisplayColors` reads the local player's replicated ownership attribute and colors only the decorative outlines in the generated showroom. Ownership and purchase decisions remain in `WeaponService` and `PlayerDataService`. Both the client entrance check and the server shop-access check use the circular horizontal boundary in `ShopZoneGeometry`, matching the visible floor marker.
+
+## Milestone 6.3 showroom presentation
+
+`ShopWorld` owns placement and the entry zone. `ShopEnvironment` builds scenery and local lighting. `ShopDisplays` builds preview geometry, cases, and camera anchors. On the client, `ShowroomCamera` frames the bounds described by those anchors and `WeaponShopUI` lays out browsing controls inside Roblox's safe area. A server-only visual template can replace the generated art through the [showroom model contract](MILESTONE6_3.md).

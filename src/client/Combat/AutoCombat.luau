@@ -2,6 +2,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local CrateGeometry = require(game:GetService("ReplicatedStorage").Shared.CrateGeometry)
+local WeaponConfig = require(game:GetService("ReplicatedStorage").Shared.WeaponConfig)
 
 local AutoCombat = {}
 local MELEE_DISTANCE = 2.5
@@ -37,6 +38,7 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 	local activeSwing
 	local baseGrip
 	local settledSince
+	local shopOpen = false
 
 	local function stop()
 		target = nil
@@ -53,6 +55,7 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 	end
 
 	local function selectTarget(crate)
+		if shopOpen then return end
 		if not tool or not humanoid or humanoid.Health <= 0 or not root then return end
 		if crate.Parent ~= crates or (crate:GetAttribute("Health") or 0) <= 0 then return end
 		if target == crate then return end
@@ -108,6 +111,7 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 		for _, child in character:GetChildren() do bindTool(child) end
 	end
 	player.CharacterAdded:Connect(bindCharacter)
+	player:GetAttributeChangedSignal("EquippedWeaponId"):Connect(stop)
 	if player.Character then bindCharacter(player.Character) end
 
 	local movementKeys = {
@@ -125,12 +129,18 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 		if target and input.KeyCode == Enum.KeyCode.Thumbstick1 and input.Position.Magnitude > 0.15 then stop() end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if processed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
+		if shopOpen or processed or input.UserInputType ~= Enum.UserInputType.MouseButton1 then return end
 		local crate = mouse.Target
 		if crate and crate.Parent == crates then selectTarget(crate) end
 	end)
 
 	RunService.Heartbeat:Connect(function()
+		if shopOpen then
+			hover.Adornee = nil
+			hover.Enabled = false
+			if lastHover then lastHover = nil onHoverChanged(nil) end
+			return
+		end
 		local hovered = mouse.Target
 		hover.Adornee = hovered and hovered.Parent == crates and hovered:GetAttribute("Health") and hovered or nil
 		hover.Enabled = hover.Adornee ~= nil
@@ -151,7 +161,9 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 		local inside = math.abs(offset.X) < target.Size.X / 2 + ROOT_CLEARANCE
 			and math.abs(offset.Z) < target.Size.Z / 2 + ROOT_CLEARANCE
 		local surfaceDistance = CrateGeometry.surfaceDistance(target, root.Position)
-		local reach = tool:GetAttribute("AttackReach") or 6
+		local weapon = WeaponConfig.ById[tool:GetAttribute("WeaponId")]
+		if not weapon then stop() return end
+		local reach = weapon.Reach
 		local interactionDistance = math.min(MELEE_DISTANCE, reach - 0.5)
 		local standDistance = if inside then interactionDistance else math.max(ROOT_CLEARANCE + 0.4, interactionDistance - 1)
 		if inside or distance > interactionDistance + 0.35 or surfaceDistance > interactionDistance + 0.35 then
@@ -217,13 +229,13 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 			lastFacing = os.clock()
 			facingTarget = target
 		end
-		local interval = tool:GetAttribute("AttackInterval") or 0.6
+		local interval = weapon.AttackInterval
 		if os.clock() - lastSwing >= interval + 0.03 then
 			lastSwing = os.clock()
 			attack:FireServer(target)
 			local currentTool = tool
 			local grip = baseGrip or currentTool.Grip
-			local swing = TweenService:Create(currentTool, TweenInfo.new(interval / 2), { Grip = grip * CFrame.Angles(math.rad(-30), 0, 0) })
+			local swing = TweenService:Create(currentTool, TweenInfo.new(interval / 2), { Grip = grip * CFrame.Angles(math.rad(weapon.SwingDegrees), 0, 0) })
 			activeSwing = swing
 			local version = selectionVersion
 			swing:Play()
@@ -235,6 +247,12 @@ function AutoCombat.start(player, crates, attack, onTargetChanged, onHoverChange
 			end)
 		end
 	end)
+	return {
+		setShopOpen = function(open)
+			if open then stop() end
+			shopOpen = open
+		end,
+	}
 end
 
 return AutoCombat
